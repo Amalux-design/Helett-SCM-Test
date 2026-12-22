@@ -2996,9 +2996,6 @@ function JumpNav({sections, stickyHeaderRef, t}){
         transition:"width .16s ease", fontFamily:"'Instrument Sans',system-ui,sans-serif",
       }}>
         <div style={{width:250, maxHeight:"70vh", overflowY:"auto", padding:6}}>
-          <div style={{fontSize:10,color:t.text3,fontWeight:700,textTransform:"uppercase",letterSpacing:".4px",padding:"6px 10px 4px"}}>
-            Jump to section
-          </div>
           {sections.map(s=>(
             <div key={s.id}
               onClick={()=>jumpTo(s.id)}
@@ -4557,7 +4554,7 @@ function FBAPlannerApp({onLogout,authEmail}:{onLogout?:()=>void;authEmail?:strin
       if(isActive(skuCfg,asin)) activeInv[asin]=rawData.inv[asin];
     });
     setData(computeAll(activeInv,rawData.salesByAsinDay,rawData.fcData,settings,rawData.maxDate,rawData.regionalSales,rawData.citySales,rawData.ltData,poUnits,rawData.lastOrderDate,rawData.salesByAsinDayChart,openPoMap,skuCfg,extraInbound));
-    if(tab==="input") setTab("dashboard");
+    if(tab==="input") setTab("allskus"); // first load opens All SKUs
   },[rawData,settings,skuCfg,poUnits,extraInbound,openPoMap]);
 
   // Launch screen: stay on a loader until data is fetched, computed and the first view has painted.

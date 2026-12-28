@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback, useRef, useMemo, forwardRef, useImper
 import { createPortal, flushSync } from "react-dom";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, BarChart, Bar, Cell, ComposedChart, Area } from "recharts";
 import { SKU_MAP } from "./data/skuMap.js";
-import { maskRows, ASIN_DEMO } from "./data/demoMask.js";
 import { FC_CITY, fcLabel, FC_REGION } from "./data/fcMapping.js";
 import { STATE_TO_REGION } from "./data/stateRegion.js";
 import { CLUSTERS, stateNameToCode, clusterForState, stateCodeToName } from "./data/fcStateMapping.js";
@@ -22,7 +21,7 @@ const FCMap = lazy(() => import("./components/FCMap.jsx"));
    SKU CONFIG
 ═══════════════════════════════════════════════════════════════ */
 const DEFAULT_SKU_CONFIG = {
-  [ASIN_DEMO["B0D39NNN57"]]: { active: false, note: "Not in use currently", category: "Paused" },
+  "B0DEMO0008": { active: false, note: "Not in use currently", category: "Paused" },
 };
 function loadSkuConfig() {
   try {
@@ -815,7 +814,7 @@ function StockCoverPanel({ rows, lis, t }) {
    DATA INPUT
 ═══════════════════════════════════════════════════════════════ */
 const DataInput = forwardRef(function DataInput({onLoaded,loading,setLoading,t,parseDebug},ref){
-  const[url,setUrl]=useState("https://docs.google.com/spreadsheets/d/1Va-jdWfO2dmO6R-QCnkg9S2YqIWacx9pKfkW3Th-RGw/edit?usp=sharing");
+  const[url,setUrl]=useState("https://docs.google.com/spreadsheets/d/1nbpyzzM2atS3YGh54Vy96_0JsksqHySzqHUpURmajak/edit?usp=sharing") /* test site: demo data */;
   const[files,setFiles]=useState({inventory:null,orders:null,ledger:null,leadtime:null});
   const[names,setNames]=useState({});
   const[err,setErr]=useState(null);
@@ -875,7 +874,9 @@ const DataInput = forwardRef(function DataInput({onLoaded,loading,setLoading,t,p
         source:"sheets",
       };
       await new Promise(r=>setTimeout(r,50)); // let the loading screen paint before the heavy parse
-      onLoaded({invRows:ir,ordRows:or,ledRows:lr,ltRows:ltr,purchRows:purchr,fbaInvRows:fir,debug});
+      // Google answers a missing tab with the first tab instead of an error: never read sales rows as POs
+      const poRows=purchr[0]&&"amazon-order-id" in purchr[0]?[]:purchr;
+      onLoaded({invRows:ir,ordRows:or,ledRows:lr,ltRows:ltr,purchRows:poRows,fbaInvRows:fir,debug});
     }catch(e){setErr("Sheets error: "+e.message);}finally{setLoading(false);}
   };
 
@@ -4534,9 +4535,7 @@ function FBAPlannerApp({onLogout,authEmail}:{onLogout?:()=>void;authEmail?:strin
   // Clear any stale adjustment multipliers from previous sessions
   useEffect(()=>{ try { localStorage.removeItem("fba_sales_adj"); } catch(_) {} },[]);
 
-  const onLoaded=useCallback(({debug,...real})=>{
-    // test site: demo IDs/names replace the real ones before anything reads the rows
-    const {invRows,ordRows,ledRows,ltRows,purchRows,fbaInvRows}=Object.fromEntries(Object.entries(real).map(([k,v])=>[k,maskRows(v)])) as any;
+  const onLoaded=useCallback(({invRows,ordRows,ledRows,ltRows,purchRows,fbaInvRows,debug})=>{
     const{inv,warnings:iw}=processInventory(invRows,fbaInvRows);
     const{salesByAsinDay,salesByAsinDayChart,warnings:ow,maxDate,minSalesDate,regionalSales,citySales,lastOrderDate}=processOrders(ordRows);
     const{fcData,ledgerDate}=processLedger(ledRows||[]);

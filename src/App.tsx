@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef, useMemo, forwardRef, useImper
 import { createPortal, flushSync } from "react-dom";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, BarChart, Bar, Cell, ComposedChart, Area } from "recharts";
 import { SKU_MAP } from "./data/skuMap.js";
+import { maskRows, ASIN_DEMO } from "./data/demoMask.js";
 import { FC_CITY, fcLabel, FC_REGION } from "./data/fcMapping.js";
 import { STATE_TO_REGION } from "./data/stateRegion.js";
 import { CLUSTERS, stateNameToCode, clusterForState, stateCodeToName } from "./data/fcStateMapping.js";
@@ -21,7 +22,7 @@ const FCMap = lazy(() => import("./components/FCMap.jsx"));
    SKU CONFIG
 ═══════════════════════════════════════════════════════════════ */
 const DEFAULT_SKU_CONFIG = {
-  "B0D39NNN57": { active: false, note: "Not in use currently", category: "Paused" },
+  [ASIN_DEMO["B0D39NNN57"]]: { active: false, note: "Not in use currently", category: "Paused" },
 };
 function loadSkuConfig() {
   try {
@@ -4533,7 +4534,9 @@ function FBAPlannerApp({onLogout,authEmail}:{onLogout?:()=>void;authEmail?:strin
   // Clear any stale adjustment multipliers from previous sessions
   useEffect(()=>{ try { localStorage.removeItem("fba_sales_adj"); } catch(_) {} },[]);
 
-  const onLoaded=useCallback(({invRows,ordRows,ledRows,ltRows,purchRows,fbaInvRows,debug})=>{
+  const onLoaded=useCallback(({debug,...real})=>{
+    // test site: demo IDs/names replace the real ones before anything reads the rows
+    const {invRows,ordRows,ledRows,ltRows,purchRows,fbaInvRows}=Object.fromEntries(Object.entries(real).map(([k,v])=>[k,maskRows(v)])) as any;
     const{inv,warnings:iw}=processInventory(invRows,fbaInvRows);
     const{salesByAsinDay,salesByAsinDayChart,warnings:ow,maxDate,minSalesDate,regionalSales,citySales,lastOrderDate}=processOrders(ordRows);
     const{fcData,ledgerDate}=processLedger(ledRows||[]);

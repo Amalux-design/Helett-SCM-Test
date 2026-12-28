@@ -4101,11 +4101,11 @@ function SKUManager({skuCfg,setSkuCfg,data,settings,setSettings,t}){
    AUTH GATE (front-end only — credentials read from "Users" sheet tab)
    Sheet columns: email | password  (password = plaintext OR SHA-256 hex)
 ═══════════════════════════════════════════════════════════════ */
-const AUTH_SHEET_ID="1Va-jdWfO2dmO6R-QCnkg9S2YqIWacx9pKfkW3Th-RGw";
+const AUTH_SHEET_ID="1nbpyzzM2atS3YGh54Vy96_0JsksqHySzqHUpURmajak"; // test site: its own login, "Users" tab of the demo sheet
 const AUTH_KEY="fba_auth";
 // Login backend: the Apps Script web app in apps-script/auth.gs (bound to the PRIVATE auth sheet).
 // Paste its /exec URL here. While this is empty the app uses the old public "Users" tab instead.
-const AUTH_URL="https://script.google.com/macros/s/AKfycbzZ1XsKGGT8c3rmDHCTU8Zu5s0bKze2JDjD__eYw9MtHdQzEaj_0DD4fb2wWusDBDrV/exec";
+const AUTH_URL="";
 async function authCall(body){
   const r=await fetch(AUTH_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});
   if(!r.ok) throw new Error(`Login service error (HTTP ${r.status})`);

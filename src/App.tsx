@@ -4101,7 +4101,6 @@ function SKUManager({skuCfg,setSkuCfg,data,settings,setSettings,t}){
    AUTH GATE (front-end only — credentials read from "Users" sheet tab)
    Sheet columns: email | password  (password = plaintext OR SHA-256 hex)
 ═══════════════════════════════════════════════════════════════ */
-const AUTH_SHEET_ID="1nbpyzzM2atS3YGh54Vy96_0JsksqHySzqHUpURmajak"; // test site: its own login, "Users" tab of the demo sheet
 const AUTH_KEY="fba_auth";
 // Login backend: the Apps Script web app in apps-script/auth.gs (bound to the PRIVATE auth sheet).
 // Paste its /exec URL here. While this is empty the app uses the old public "Users" tab instead.
@@ -4115,13 +4114,8 @@ async function sha256Hex(s){
   const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));
   return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,"0")).join("");
 }
-async function fetchUsers(){
-  const r=await fetch(`https://docs.google.com/spreadsheets/d/${AUTH_SHEET_ID}/gviz/tq?tqx=out:csv&sheet=Users`);
-  if(!r.ok) throw new Error(`Users tab not accessible (HTTP ${r.status})`);
-  const txt=await r.text();
-  if(txt.trim().startsWith("<!")) throw new Error('"Users" tab missing or sheet not public');
-  return parseCSV(txt);
-}
+// test site: one demo login, shown on the sign-in screen
+async function fetchUsers(){ return [{email:"user",password:"user"}]; }
 // returns the matching row's stored password if creds valid, else null
 async function checkCreds(rows,email,pass){
   const e=email.trim().toLowerCase();
@@ -4209,7 +4203,7 @@ html,body{background:${t.bg}!important}
           </label>
           {err&&<div className="au-err" role="alert">{err}</div>}
           <button type="submit" className="au-btn" disabled={busy}>{busy&&<span className="au-spin"/>}{busy?"Checking…":"Sign in"}</button>
-          <div className="au-hint">No access yet? Ask your admin to add your email to the Users sheet.</div>
+          <div className="au-hint">Use "user" as email and password for test login.</div>
         </form>
       </main>
     </div>

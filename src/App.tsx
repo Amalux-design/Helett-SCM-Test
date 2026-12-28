@@ -4169,6 +4169,8 @@ html,body{background:${t.bg}!important}
 .au-btn:hover:not(:disabled){opacity:.9}
 .au-err{display:flex;gap:8px;padding:10px 12px;border-radius:8px;border:1px solid ${t.red};color:${t.red};font-size:14px;background:${t.surface}}
 .au-hint{font-size:13px;color:${t.text3}}
+.au-demo{padding:12px 14px;border-radius:8px;border:1px solid ${t.text};background:${t.surface};color:${t.text};font-size:15px;font-weight:700;line-height:1.7}
+.au-demo code{font-family:'IBM Plex Mono',monospace;font-size:16px;font-weight:700;padding:2px 8px;border-radius:6px;background:${t.text};color:${t.bg}}
 .au-spin{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;animation:auspin .8s linear infinite}
 @keyframes auspin{to{transform:rotate(360deg)}}
 .au button:focus-visible{outline:2px solid ${t.focus};outline-offset:2px}
@@ -4203,7 +4205,7 @@ html,body{background:${t.bg}!important}
           </label>
           {err&&<div className="au-err" role="alert">{err}</div>}
           <button type="submit" className="au-btn" disabled={busy}>{busy&&<span className="au-spin"/>}{busy?"Checking…":"Sign in"}</button>
-          <div className="au-hint">Use "user" as email and password for test login.</div>
+          <div className="au-demo">Use <code>user</code> as email and password for test login.</div>
         </form>
       </main>
     </div>

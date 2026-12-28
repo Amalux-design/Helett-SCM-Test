@@ -813,11 +813,12 @@ function StockCoverPanel({ rows, lis, t }) {
 /* ═══════════════════════════════════════════════════════════════
    DATA INPUT
 ═══════════════════════════════════════════════════════════════ */
-const DataInput = forwardRef(function DataInput({onLoaded,loading,setLoading,t,parseDebug},ref){
+const DataInput = forwardRef(function DataInput({onLoaded,loading,setLoading,t,parseDebug,onError},ref){
   const[url,setUrl]=useState("https://docs.google.com/spreadsheets/d/1nbpyzzM2atS3YGh54Vy96_0JsksqHySzqHUpURmajak/edit?usp=sharing") /* test site: demo data */;
   const[files,setFiles]=useState({inventory:null,orders:null,ledger:null,leadtime:null});
   const[names,setNames]=useState({});
   const[err,setErr]=useState(null);
+  useEffect(()=>{ onError(err); },[err]);
 
   const rf=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=e=>res(e.target.result);r.onerror=rej;r.readAsText(f);});
   const hf=(k,f)=>{setFiles(p=>({...p,[k]:f}));setNames(p=>({...p,[k]:f?.name||null}));};
@@ -4455,7 +4456,8 @@ function FBAPlannerApp({onLogout,authEmail}:{onLogout?:()=>void;authEmail?:strin
   const[dark,setDark]=useState(true);
   const[parseDebug,setParseDebug]=useState(null);
   const t=dark?DARK:LIGHT;
-  const[tab,setTab]=useState("input");
+  const[tab,setTab]=useState("allskus");
+  const[loadErr,setLoadErr]=useState(null);
   const[menuOpen,setMenuOpen]=useState(false);
   const[confirmKind,setConfirmKind]=useState<null|"signout"|"reset">(null);
   const[rawData,setRawData]=useState(null);
@@ -4552,7 +4554,6 @@ function FBAPlannerApp({onLogout,authEmail}:{onLogout?:()=>void;authEmail?:strin
       if(isActive(skuCfg,asin)) activeInv[asin]=rawData.inv[asin];
     });
     setData(computeAll(activeInv,rawData.salesByAsinDay,rawData.fcData,settings,rawData.maxDate,rawData.regionalSales,rawData.citySales,rawData.ltData,poUnits,rawData.lastOrderDate,rawData.salesByAsinDayChart,openPoMap,skuCfg,extraInbound));
-    if(tab==="input") setTab("allskus"); // first load opens All SKUs
   },[rawData,settings,skuCfg,poUnits,extraInbound,openPoMap]);
 
   // Launch screen: stay on a loader until data is fetched, computed and the first view has painted.
@@ -4566,7 +4567,7 @@ function FBAPlannerApp({onLogout,authEmail}:{onLogout?:()=>void;authEmail?:strin
       const r1=requestAnimationFrame(()=>{ r2=requestAnimationFrame(()=>setBooted(true)); });
       return()=>{ cancelAnimationFrame(r1); cancelAnimationFrame(r2); };
     }
-    if(sawLoading.current&&!loading) setBooted(true); // load failed / no data: reveal Data Input with its error
+    if(sawLoading.current&&!loading) setBooted(true); // load failed / no data: reveal the error and Retry
   },[data,loading,booted]);
 
   const wc=warnings.filter(w=>w.type.includes("unmapped")).length;
@@ -4588,7 +4589,7 @@ function FBAPlannerApp({onLogout,authEmail}:{onLogout?:()=>void;authEmail?:strin
     return wfAds>0&&(totalInv===0||(lt.air?.total&&doh<lt.air.total)||(lt.sea?.total&&doh<lt.sea.total));
   }).length:0;
 
-  const TITLES={input:"Data Input",dashboard:"Dashboard",allskus:"All SKUs",
+  const TITLES={dashboard:"Dashboard",allskus:"All SKUs",
     fc:"FC View",cover:"Stock Cover",lis:"LIS — Send Stock",procurement:"Procurement Forecast",
     skumgr:"SKU Manager",warnings:"Data Quality"};
   const pageTitle = tab==="detail"&&selSku&&data?.[selSku]
@@ -4596,7 +4597,6 @@ function FBAPlannerApp({onLogout,authEmail}:{onLogout?:()=>void;authEmail?:strin
     : (TITLES[tab]||"Dashboard");
 
   const TABS=[
-    {id:"input",ic:"IN",l:"Data Input"},
     {id:"dashboard",ic:"DB",l:"Dashboard"},
     {id:"allskus",ic:"SKU",l:"All SKUs"},
     {id:"fc",ic:"FC",l:"FC View",badge:fcCrit,bc:"b"},
@@ -4629,7 +4629,7 @@ function FBAPlannerApp({onLogout,authEmail}:{onLogout?:()=>void;authEmail?:strin
   }
   const goTab=(id:string)=>{setSelSku(null);setTab(id);setMenuOpen(false);};
   const isOn=(id:string)=>tab===id||(tab==="detail"&&id==="allskus");
-  const isDisabled=(id:string)=>id!=="input"&&!data&&id!=="warnings";
+  const isDisabled=(id:string)=>!data&&id!=="warnings";
   const TAB_BAR=["dashboard","allskus","fc","lis"];
   const signOut=()=>{setMenuOpen(false);setConfirmKind("signout");};
   const askReset=()=>{setMenuOpen(false);setConfirmKind("reset");};
@@ -4720,19 +4720,9 @@ function FBAPlannerApp({onLogout,authEmail}:{onLogout?:()=>void;authEmail?:strin
           </div>
         </div>
         <div className="content">
-          <div style={{display:tab==="input"?"block":"none"}}>
-            {loading&&!rawData&&(
-              <div className="ld" style={{height:"60vh"}}>
-                <div className="sp"/>
-                <div style={{fontSize:13,color:t.text2,fontWeight:600}}>Loading your inventory data…</div>
-                <div style={{fontSize:11,color:t.text3}}>Fetching Inventory, Sales, Ledger and Leadtime from Google Sheets</div>
-              </div>
-            )}
-            <div style={{display:loading&&!rawData?"none":"block"}}>
-              <DataInput ref={dataInputRef} onLoaded={onLoaded} loading={loading} setLoading={setLoading} t={t} parseDebug={parseDebug}/>
-              {loading&&<div className="ld"><div className="sp"/><div style={{fontSize:11,color:t.text3}}>Processing data…</div></div>}
-            </div>
-          </div>
+          {/* no Data Input page: this stays mounted, hidden, because it fetches the sheet */}
+          <div hidden><DataInput ref={dataInputRef} onLoaded={onLoaded} loading={loading} setLoading={setLoading} t={t} parseDebug={parseDebug} onError={setLoadErr}/></div>
+          {loadErr&&<div className="alert ar" role="alert" style={{marginBottom:12}}><span>⚠</span><span>{loadErr}</span></div>}
           {data&&<div style={{display:tab==="allskus"?"block":"none"}}><AllSKUs data={data} settings={settings} setSettings={setSettings} onSku={goSku} t={t} setPoUnits={setPoUnits} setExtraInbound={setExtraInbound} skuCfg={skuCfg} setSkuCfg={setSkuCfg}/></div>}
           {tab==="dashboard"&&data&&booted&&<Dashboard data={data} settings={settings} setSettings={setSettings} onSku={goSku} t={t} purchRows={rawData?.purchRows||[]}/>}
           {tab==="fc"&&data&&<FCView data={data} settings={settings} setSettings={setSettings} onSku={goSku} t={t}/>}
@@ -4760,11 +4750,12 @@ function FBAPlannerApp({onLogout,authEmail}:{onLogout?:()=>void;authEmail?:strin
               togglePoSelection={togglePoSelection}
             />
           )}
-          {!data&&tab!=="input"&&tab!=="warnings"&&(
+          {!data&&tab!=="warnings"&&(
             <div className="empty">
               <div className="empty-ic">📊</div>
               <h3>No Data Loaded</h3>
-              <p>Go to Data Input to upload CSVs<br/>or connect your Google Sheets.</p>
+              <p>{loading?"Loading data…":"The data could not be loaded."}</p>
+              <button type="button" className="btn" disabled={loading} onClick={()=>dataInputRef.current?.refreshSheets()}>Retry</button>
             </div>
           )}
         </div>

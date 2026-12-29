@@ -140,7 +140,7 @@ export const SKU_MAP = {
   "B0F5Q4RV2R":{"sellerSku":"HT20 Lite Barcode Scanner","finalName":"HT20 Lite Barcode Scanner"},
   "B0H1HP2K4L":{"sellerSku":"Helett 4x6 Thermal Label (400)","finalName":"Helett 4x6 Thermal Label (400)"},
   "B0H5R8L5LW":{"sellerSku":"HLT552 Portable Monitor Pro","finalName":"Portable Monitor Pro "},
-  "B0H6QGN526":{"sellerSku":"2x1 Label Roll","finalName":"2x1 Label Roll"},
+  "B0H6QGN526":{"sellerSku":"2x1 Label Roll (Pack of 4)","finalName":"2x1 Label Roll (Pack of 4)"},
   "B0HCTXG4RD":{"sellerSku":"HLT551 Logic View Neo","finalName":"Logic View Neo"},
   "B0HG4THQCH":{"sellerSku":"H80i BillQuick Neo-BT","finalName":"H80i BillQuick Neo-BT"},
   "B0HLPJK6W3":{"sellerSku":"H80I BillQuick Neo Gray","finalName":"H80I BillQuick Neo Gray"},

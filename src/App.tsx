@@ -405,22 +405,30 @@ function processLeadtime(rows) {
 ═══════════════════════════════════════════════════════════════ */
 // poSelection: optional { [asin]: { [rowKey]: false } } — a PO row is included unless
 // explicitly set to false (opt-out model, so default behavior with no selections is unchanged).
-// Keyed by ROW POSITION (1,2,3,...), not the PO Number text — two line items can legitimately
-// share the same real PO Number (e.g. split shipments), and keying by that text would make
-// checking/unchecking one row affect every other row with the same PO Number.
-// rowKey numbering matches the per-asin order used in the SKU Detail "Active Purchase Orders"
-// table (and its "PO-N" fallback label) so checkbox state lines up with what the user sees there.
+// Keys come from makePoKey below (date + quantity), shared with the SKU page so both always agree.
+// A PO line is identified by its own date and quantity (plus a counter for identical lines), never by
+// its position among open POs: positions shift when a PO is marked Delivered, which would move an
+// unchecked box onto a different PO. Delivered rows are counted too, so keys don't move.
+function makePoKey(get) {
+  const seen = {};
+  return r => {
+    const base = [s(r,get,"ASIN","asin"), s(r,get,"Date of PO","PO Date","date"), n(r,get,"Tr Qty","tr qty","Qty","qty","Quantity","quantity")].join("|");
+    seen[base] = (seen[base]||0) + 1;
+    return `${base}|${seen[base]}`;
+  };
+}
+
 function buildOpenPoMap(rows, poSelection) {
   if (!rows || !rows.length) return {};
   const get = makeGet(rows);
   const map = {};
-  const asinIdx = {};
+  const keyOf = makePoKey(get);
   rows.forEach(r => {
+    const rowKey = keyOf(r);
     const asin   = s(r, get, "ASIN", "asin");
     const status = s(r, get, "Status", "status").toLowerCase().trim();
     if (!asin) return;
     if (status === "delivered") return;
-    const rowKey = (asinIdx[asin] = (asinIdx[asin]||0) + 1);
     const qty = n(r, get, "Tr Qty", "tr qty", "Qty", "qty", "Quantity", "quantity");
     if (qty <= 0) return;
     const included = poSelection?.[asin]?.[rowKey] !== false;
@@ -3076,15 +3084,15 @@ function SKUDetail({sku, onBack, settings, setSettings, t, poUnits, setPoUnits, 
   const currentPoUnits = poUnits?.[sku.asin] ?? 0;
   // Auto-fetched open POs from Purchases sheet (non-Delivered, this ASIN).
   // poNo numbering matches buildOpenPoMap's so checkbox state lines up with the global engine.
-  const skuPoRows = (purchRows||[]).filter(r=>{
+  const poKeyOf = makePoKey(makeGet(purchRows||[]));
+  const skuPoRows = (purchRows||[]).map(r=>({r, rowKey:poKeyOf(r)})).filter(({r})=>{
     const get = makeGet([r]);
     const asin   = s(r,get,"ASIN","asin");
     const status = s(r,get,"Status","status").toLowerCase().trim();
     return asin === sku.asin && status !== "delivered";
-  }).map((r,i)=>{
+  }).map(({r,rowKey},i)=>{
     const get = makeGet([r]);
-    const rowKey = i+1; // matches buildOpenPoMap's per-asin row position — unique even if PO Numbers repeat
-    const poNo = s(r,get,"PO No","po no","PO Number","po_number","order_id") || `PO-${rowKey}`;
+    const poNo = s(r,get,"PO No","po no","PO Number","po_number","order_id") || `PO-${i+1}`;
     const qty = Math.max(0, n(r,get,"Tr Qty","tr qty","Qty","qty","Quantity","quantity")||0);
     const included = poSelection?.[sku.asin]?.[rowKey] !== false;
     return { row:r, rowKey, poNo, qty, included };
@@ -4524,6 +4532,8 @@ function FBAPlannerApp({onLogout,authEmail}:{onLogout?:()=>void;authEmail?:strin
     try{localStorage.removeItem("fba_po_units");}catch(_){}
     setExtraInboundRaw({});
     try{localStorage.removeItem("fba_extra_inbound");}catch(_){}
+    setPoSelectionRaw({});
+    try{localStorage.removeItem("fba_po_selection");}catch(_){}
     setSkuCfgRaw(prev=>{
       const next={};
       Object.keys(prev).forEach(asin=>{
@@ -4536,7 +4546,7 @@ function FBAPlannerApp({onLogout,authEmail}:{onLogout?:()=>void;authEmail?:strin
   }
   // Per-PO include/exclude selection — { [asin]: { [rowKey]: false } }, opt-out model
   // (a PO counts unless explicitly unchecked), so default behavior is unchanged.
-  // Keyed by row position (1,2,3,...), not PO Number text — see buildOpenPoMap for why.
+  // Keyed by each PO line's date and quantity (see makePoKey).
   const[poSelection,setPoSelectionRaw]=useState(()=>{
     try{return JSON.parse(localStorage.getItem("fba_po_selection")||"{}");}catch(_){return {};}
   });
@@ -4797,7 +4807,7 @@ function FBAPlannerApp({onLogout,authEmail}:{onLogout?:()=>void;authEmail?:strin
     </div>
     <ConfirmDialog open={confirmKind==="signout"} title="Sign out?" message="You will need your email and password to sign in again on this device."
       confirmLabel="Sign out" danger onCancel={()=>setConfirmKind(null)} onConfirm={()=>{setConfirmKind(null);onLogout&&onLogout();}}/>
-    <ConfirmDialog open={confirmKind==="reset"} title="Reset all manual values?" message="Purchased Units, Priority Demand, Add Inbound and the Already Inbound boxes go back to their defaults for every SKU. This can't be undone."
+    <ConfirmDialog open={confirmKind==="reset"} title="Reset all manual values?" message="Purchased Units, Priority Demand, Add Inbound, the Already Inbound boxes and unchecked POs go back to their defaults for every SKU. This can't be undone."
       confirmLabel="Reset values" danger onCancel={()=>setConfirmKind(null)} onConfirm={()=>{setConfirmKind(null);resetManualValues();}}/>
   </>);
 }

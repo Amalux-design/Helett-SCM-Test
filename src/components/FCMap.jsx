@@ -5,15 +5,15 @@ import { CLUSTERS } from "../data/fcStateMapping.js";
 /* ═══════════════════════════════════════════════════════════════
    STOCK COVER MAP — Amazon FC locations on an India-only Leaflet map.
    Each FC is a dot with a 300km coverage circle, coloured by how many
-   days of stock its cluster holds (30+ green, 10-29 yellow, 0-9 red).
+   days of stock its cluster holds (green at the FBA Cover Days target or more, yellow from 10 days, else red).
    Hover a dot for that FC's stock, DOI and demand.
    Leaflet is loaded from a CDN at runtime, same pattern this app
    already uses for PapaParse (loadPapa in App.tsx).
 ═══════════════════════════════════════════════════════════════ */
 
 export const COVER_GREEN = "#2fa86b", COVER_AMBER = "#e6a23c", COVER_RED = "#e0574f", COVER_GREY = "#8a94a6";
-// 30+ days green, 10-29 yellow, 0-9 red; undefined = no demand data for that cluster
-export const coverColor = d => d == null ? COVER_GREY : d >= 30 ? COVER_GREEN : d >= 10 ? COVER_AMBER : COVER_RED;
+// Green at the cover target or more, yellow from 10 days, else red; undefined = no demand data for that cluster
+export const coverColor = (d, target) => d == null ? COVER_GREY : d >= target ? COVER_GREEN : d >= Math.min(10, target) ? COVER_AMBER : COVER_RED;
 
 // FC → the cluster it belongs to (cover is judged per cluster, not per FC)
 const FC_CLUSTER = {};
@@ -76,7 +76,7 @@ function ensureStyle() {
 
 const fmtN = n => Math.round(n || 0).toLocaleString("en-IN");
 
-function MapCanvas({ height, fcInfo, clusterDays, dark }) {
+function MapCanvas({ height, fcInfo, clusterDays, target, dark }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const layerRef = useRef(null);
@@ -128,7 +128,7 @@ function MapCanvas({ height, fcInfo, clusterDays, dark }) {
     if (!ready || !L || !layer) return;
     layer.clearLayers();
     const live = !!fcInfo;
-    const colorOf = fc => live ? coverColor(clusterDays?.[FC_CLUSTER[fc]]) : COVER_AMBER;
+    const colorOf = fc => live ? coverColor(clusterDays?.[FC_CLUSTER[fc]], target) : COVER_AMBER;
     // circles first (background), dots after, so a big circle never steals a dot's hover
     FC_LOCATIONS.forEach(({ fc, lat, lng }) => {
       const c = colorOf(fc);
@@ -147,12 +147,12 @@ function MapCanvas({ height, fcInfo, clusterDays, dark }) {
         row("Stock here", `${fmtN(info?.stock)} units`),
         row("DOI here", info && isFinite(info.doi) ? `${info.doi.toFixed(1)} days` : "—"),
         row("Demand here", `${(info?.demand || 0).toFixed(2)}/day`),
-        row(`${CLUSTERS[FC_CLUSTER[fc]]?.label || "Cluster"} cover`, cd == null ? "no data" : isFinite(cd) ? `<span style="color:${coverColor(cd)}">${cd.toFixed(1)} days</span>` : "no demand"),
+        row(`${CLUSTERS[FC_CLUSTER[fc]]?.label || "Cluster"} cover`, cd == null ? "no data" : isFinite(cd) ? `<span style="color:${coverColor(cd, target)}">${cd.toFixed(1)} days</span>` : "no demand"),
       ].join("") : "");
       L.marker([lat, lng], { icon }).addTo(layer)
         .bindTooltip(tip, { direction: "top", offset: [0, -8], className: `fc-tip${dark ? "" : " light"}`, opacity: 1 });
     });
-  }, [ready, fcInfo, clusterDays, dark]);
+  }, [ready, fcInfo, clusterDays, target, dark]);
 
   if (err) {
     return <div style={{ padding: 20, fontSize: 11, color: "#e0837a" }}>Map failed to load: {err}</div>;
@@ -160,13 +160,13 @@ function MapCanvas({ height, fcInfo, clusterDays, dark }) {
   return <div className={`fc-map-scope${dark ? "" : " light"}`} ref={containerRef} style={{ width: "100%", height, minHeight: 360, borderRadius: 10, position: "relative", zIndex: 0 }} />;
 }
 
-export default function FCMap({ t, fcInfo, clusterDays }) {
+export default function FCMap({ t, fcInfo, clusterDays, target }) {
   const [enlarged, setEnlarged] = useState(false);
   const dark = t.mode === "dark";
 
   return (
     <div style={{ position: "relative", height: "100%", minHeight: 460 }}>
-      <MapCanvas height="100%" fcInfo={fcInfo} clusterDays={clusterDays} dark={dark} />
+      <MapCanvas height="100%" fcInfo={fcInfo} clusterDays={clusterDays} target={target} dark={dark} />
       <button
         onClick={() => setEnlarged(true)}
         title="Enlarge map"
@@ -197,7 +197,7 @@ export default function FCMap({ t, fcInfo, clusterDays }) {
                 background: "transparent", border: "none", color: t.text3, fontSize: 18, cursor: "pointer", lineHeight: 1,
               }}>✕</button>
             </div>
-            <MapCanvas height={640} fcInfo={fcInfo} clusterDays={clusterDays} dark={dark} />
+            <MapCanvas height={640} fcInfo={fcInfo} clusterDays={clusterDays} target={target} dark={dark} />
           </div>
         </div>
       )}

@@ -8,6 +8,7 @@ import { CLUSTERS, stateNameToCode, clusterForState, stateCodeToName } from "./d
 import PurchasePlanChart from "./purchasePlan/PurchasePlanChart";
 import { trendRatio, getStartStock } from "./purchasePlan/planLogic";
 import { CITY_ALIAS, normalizeCity } from "./data/cityNormalizer.js";
+import { downloadStockHealthXlsx } from "./data/stockHealthXlsx.js";
 import { DARK, LIGHT } from "./data/themes.js";
 import { LOGO_ICON, NAV_ICONS } from "./data/icons.jsx";
 import { makeCSS } from "./data/makeCSS.js";
@@ -1577,6 +1578,25 @@ function AllSKUs({data,settings,setSettings,onSku,t,setPoUnits,setExtraInbound,s
     downloadCSV(`all_skus_${localKey(getToday())}.csv`, headers, rows);
   }
 
+  // Same rows and toggles as the CSV, as a formatted Excel sheet. SKUs with no stockout date are left out.
+  async function exportStockHealth(){
+    const on=(v,flag)=>flag!==false?v||0:0;
+    const rows=skus.filter(d=>soOf(d)).map(d=>{
+      const fba=on(d.fbaAvailable,settings.inclFBA);
+      const fc=on(d.fcSellable,settings.inclFC);
+      const transfer=on(d.fcTransfer,settings.inclTransfer);
+      const inbound=on((d.inbound||0)+(d.processing||0)*0.8,settings.inclInbound);
+      return {name:d.finalName,asin:d.asin,demand:d.velocity.demand,stock:Math.round(fba+fc+transfer+inbound),
+        fba,fc,transfer,doi:doiOf(d),stockout:soOf(d)};
+    });
+    try{
+      await downloadStockHealthXlsx(`stock_health_${localKey(getToday())}.xlsx`,rows);
+    }catch(e){
+      console.error(e);
+      alert("Could not create the Excel file. Reload the page and try again.");
+    }
+  }
+
   // State + city wise demand for the SKUs currently shown: one row per SKU per ship-to city.
   // Same rule as the FBA Replenishment export on the SKU page (only states that belong to a cluster).
   function exportDemandCSV(){
@@ -1613,6 +1633,9 @@ function AllSKUs({data,settings,setSettings,onSku,t,setPoUnits,setExtraInbound,s
         </Select>
         <button className="btn bx" onClick={exportCSV} title="Exports the rows currently shown, with columns reflecting the Include FBA/FC/Transfer/Inbound toggles above">
           ⬇ Export CSV
+        </button>
+        <button className="btn bx" onClick={exportStockHealth} title="Excel file of the SKUs shown, earliest stockout first, with colour-scaled stockout dates. SKUs with no demand are left out">
+          ⬇ Stock Health (Excel)
         </button>
         <button className="btn bx" onClick={exportDemandCSV} title="One row per SKU per city: state, city, units sold, share of that SKU's sales and estimated units/day. Follows the search and filter above">
           ⬇ State &amp; city demand

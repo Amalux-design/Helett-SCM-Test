@@ -4488,7 +4488,7 @@ function FBAPlannerApp({onLogout,authEmail}:{onLogout?:()=>void;authEmail?:strin
   const[warnings,setWarnings]=useState([]);
   const[loading,setLoading]=useState(false);
   const[selSku,setSelSku]=useState(null);
-  const[settings,setSettings]=useState({totalLeadTime:0,safetyDays:30,fbaCoverDays:30,inclFBA:true,inclFC:true,inclInbound:true,inclTransfer:true,inclPO:false});
+  const[settings,setSettings]=useState({totalLeadTime:0,safetyDays:30,fbaCoverDays:40,inclFBA:true,inclFC:true,inclInbound:true,inclTransfer:true,inclPO:false});
   const[skuCfg,setSkuCfgRaw]=useState(()=>loadSkuConfig());
   const setSkuCfg=cfg=>{setSkuCfgRaw(cfg);saveSkuConfig(cfg);};
   const[poUnits,setPoUnitsRaw]=useState(()=>{
